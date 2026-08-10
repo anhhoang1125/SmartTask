@@ -1,0 +1,604 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String           @unique @db.VarChar(255)
+  phoneNumber      String?          @unique @map("phone_number") @db.VarChar(50)
+  fullName         String           @map("full_name") @db.VarChar(255)
+  avatarUrl        String?          @map("avatar_url") @db.Text
+  timezone         String           @default("UTC") @db.VarChar(50)
+  isActive         Boolean          @default(true) @map("is_active")
+  isVerified       Boolean          @default(false) @map("is_verified")
+  passwordHash     String           @map("password_hash") @db.VarChar(255)
+  lastLoginAt      DateTime?        @map("last_login_at") @db.Timestamptz
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime         @default(now()) @map("updated_at") @db.Timestamptz
+  
+  projectsOwned    Project[]        @relation("ProjectOwner")
+  projectMembers   ProjectMember[]
+  epicsAssigned    Epic[]           @relation("EpicAssignee")
+  epicsReported    Epic[]           @relation("EpicReporter")
+  storiesAssigned  UserStory[]      @relation("StoryAssignee")
+  storiesReported  UserStory[]      @relation("StoryReporter")
+  tasksAssigned    Task[]           @relation("TaskAssignee")
+  tasksReported    Task[]           @relation("TaskReporter")
+  subtasksAssigned Subtask[]        @relation("SubtaskAssignee")
+  subtasksReported Subtask[]        @relation("SubtaskReporter")
+  bugsAssigned     Bug[]            @relation("BugAssignee")
+  bugsReported     Bug[]            @relation("BugReporter")
+  
+  timeLogs         TimeLog[]
+  weeklyReports    WeeklyReport[]   @relation("ReportUser")
+  approvedReports  WeeklyReport[]   @relation("ReportApprover")
+  
+  comments         Comment[]
+  attachments      Attachment[]
+  notifications    Notification[]   @relation("NotificationRecipient")
+  actionsCreated   Notification[]   @relation("NotificationActor")
+  issueLinks       IssueLink[]
+  activityLogs     ActivityLog[]
+  issueMetrics     IssueMetric[]
+
+  @@index([isActive])
+  @@map("users")
+}
+
+model Project {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key         String    @unique @db.VarChar(10)
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  ownerId     String    @map("owner_id") @db.Uuid
+  owner       User      @relation("ProjectOwner", fields: [ownerId], references: [id])
+  status      String    @default("active") @db.VarChar(20)
+  startDate   DateTime? @map("start_date") @db.Date
+  targetDate  DateTime? @map("target_date") @db.Date
+  settings    Json      @default("{}")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+
+  members     ProjectMember[]
+  states      WorkflowState[]
+  epics       Epic[]
+  stories     UserStory[]
+  tasks       Task[]
+  subtasks    Subtask[]
+  bugs        Bug[]
+  timeLogs    TimeLog[]
+  reports     WeeklyReport[]
+  links       IssueLink[]
+  insights    AiInsight[]
+  metrics     IssueMetric[]
+  comments    Comment[]
+  attachments Attachment[]
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+  transitions   WorkflowTransition[]
+  releases      Release[]
+  sprints       Sprint[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @db.VarChar(20)
+  joinedAt  DateTime @default(now()) @map("joined_at") @db.Timestamptz
+  invitedBy String?  @map("invited_by") @db.Uuid
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@index([projectId])
+  @@map("project_members")
+}
+
+model WorkflowState {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(100)
+  category    String   @db.VarChar(20)
+  color       String?  @db.VarChar(7)
+  position    Int      @default(0) @db.SmallInt
+  isInitial   Boolean  @default(false) @map("is_initial")
+  isTerminal  Boolean  @default(false) @map("is_terminal")
+
+  transitionsFrom WorkflowTransition[] @relation("TransitionFrom")
+  transitionsTo   WorkflowTransition[] @relation("TransitionTo")
+  epics       Epic[]
+  stories     UserStory[]
+  tasks       Task[]
+  subtasks    Subtask[]
+  bugs        Bug[]
+
+  @@unique([projectId, name])
+  @@index([projectId])
+  @@map("workflow_states")
+}
+
+model WorkflowTransition {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId      String        @map("project_id") @db.Uuid
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fromStateId    String        @map("from_state_id") @db.Uuid
+  fromState      WorkflowState @relation("TransitionFrom", fields: [fromStateId], references: [id], onDelete: Cascade)
+  toStateId      String        @map("to_state_id") @db.Uuid
+  toState        WorkflowState @relation("TransitionTo", fields: [toStateId], references: [id], onDelete: Cascade)
+  requiredRole   String?       @map("required_role") @db.VarChar(20)
+
+  @@unique([fromStateId, toStateId])
+  @@map("workflow_transitions")
+}
+
+model Epic {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String        @map("project_id") @db.Uuid
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  title       String        @db.VarChar(500)
+  description String?       @db.Text
+  statusId    String        @map("status_id") @db.Uuid
+  status      WorkflowState @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  priority    String        @default("normal") @db.VarChar(20)
+  assigneeId  String?       @map("assignee_id") @db.Uuid
+  assignee    User?         @relation("EpicAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporterId  String        @map("reporter_id") @db.Uuid
+  reporter    User          @relation("EpicReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  startDate   DateTime?     @map("start_date") @db.Date
+  dueDate     DateTime?     @map("due_date") @db.Date
+  storyPoints Int?          @map("story_points") @db.SmallInt
+  progress    Int           @default(0) @db.SmallInt
+  labels      String[]      @default([])
+  epicKey     String        @unique @map("epic_key") @db.VarChar(20)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  closedAt    DateTime?     @map("closed_at") @db.Timestamptz
+  releaseId   String?       @map("release_id") @db.Uuid
+  release     Release?      @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  sprintId    String?       @map("sprint_id") @db.Uuid
+  sprint      Sprint?       @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+
+  stories     UserStory[]
+
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([projectId, statusId])
+  @@map("epics")
+}
+
+model UserStory {
+  id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  epicId              String        @map("epic_id") @db.Uuid
+  epic                Epic          @relation(fields: [epicId], references: [id], onDelete: Restrict)
+  projectId           String        @map("project_id") @db.Uuid
+  project             Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  title               String        @db.VarChar(500)
+  description         String?       @db.Text
+  acceptanceCriteria  String?       @map("acceptance_criteria") @db.Text
+  statusId            String        @map("status_id") @db.Uuid
+  status              WorkflowState @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  priority            String        @default("normal") @db.VarChar(20)
+  assigneeId          String?       @map("assignee_id") @db.Uuid
+  assignee            User?         @relation("StoryAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporterId          String        @map("reporter_id") @db.Uuid
+  reporter            User          @relation("StoryReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  storyPoints         Int?          @map("story_points") @db.SmallInt
+  progress            Int           @default(0) @db.SmallInt
+  labels              String[]      @default([])
+  storyKey            String        @unique @map("story_key") @db.VarChar(20)
+  startDate           DateTime?     @map("start_date") @db.Date
+  dueDate             DateTime?     @map("due_date") @db.Date
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  closedAt            DateTime?     @map("closed_at") @db.Timestamptz
+  releaseId           String?       @map("release_id") @db.Uuid
+  release             Release?      @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  sprintId            String?       @map("sprint_id") @db.Uuid
+  sprint              Sprint?       @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+
+  tasks               Task[]
+  bugs                Bug[]
+
+  @@index([epicId])
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([projectId, statusId])
+  @@map("user_stories")
+}
+
+model Task {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storyId         String        @map("story_id") @db.Uuid
+  story           UserStory     @relation(fields: [storyId], references: [id], onDelete: Restrict)
+  projectId       String        @map("project_id") @db.Uuid
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  title           String        @db.VarChar(500)
+  description     String?       @db.Text
+  statusId        String        @map("status_id") @db.Uuid
+  status          WorkflowState @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  priority        String        @default("normal") @db.VarChar(20)
+  type            String        @default("task") @db.VarChar(20)
+  assigneeId      String?       @map("assignee_id") @db.Uuid
+  assignee        User?         @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporterId      String        @map("reporter_id") @db.Uuid
+  reporter        User          @relation("TaskReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  taskKey         String        @unique @map("task_key") @db.VarChar(20)
+  estimatedHours  Decimal?      @map("estimated_hours") @db.Decimal(6,2)
+  loggedHours     Decimal       @default(0) @map("logged_hours") @db.Decimal(8,2)
+  remainingHours  Decimal?      @map("remaining_hours") @db.Decimal(6,2)
+  progress        Int           @default(0) @db.SmallInt
+  startDate       DateTime?     @map("start_date") @db.Date
+  dueDate         DateTime?     @map("due_date") @db.Date
+  labels          String[]      @default([])
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  closedAt        DateTime?     @map("closed_at") @db.Timestamptz
+  releaseId       String?       @map("release_id") @db.Uuid
+  release         Release?      @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  sprintId        String?       @map("sprint_id") @db.Uuid
+  sprint          Sprint?       @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+
+  subtasks        Subtask[]
+  linkedBugs      Bug[]         @relation("BugLinkedTask")
+  timeLogs        TimeLog[]
+
+  @@index([storyId])
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([projectId, statusId])
+  @@map("tasks")
+}
+
+model Subtask {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId          String        @map("task_id") @db.Uuid
+  task            Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  projectId       String        @map("project_id") @db.Uuid
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  title           String        @db.VarChar(500)
+  description     String?       @db.Text
+  statusId        String        @map("status_id") @db.Uuid
+  status          WorkflowState @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  priority        String        @default("normal") @db.VarChar(20)
+  assigneeId      String?       @map("assignee_id") @db.Uuid
+  assignee        User?         @relation("SubtaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporterId      String        @map("reporter_id") @db.Uuid
+  reporter        User          @relation("SubtaskReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  subtaskKey      String        @unique @map("subtask_key") @db.VarChar(20)
+  estimatedHours  Decimal?      @map("estimated_hours") @db.Decimal(6,2)
+  loggedHours     Decimal       @default(0) @map("logged_hours") @db.Decimal(8,2)
+  progress        Int           @default(0) @db.SmallInt
+  startDate       DateTime?     @map("start_date") @db.Date
+  dueDate         DateTime?     @map("due_date") @db.Date
+  position        Int           @default(0) @db.SmallInt
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  closedAt        DateTime?     @map("closed_at") @db.Timestamptz
+
+  @@index([taskId])
+  @@index([assigneeId])
+  @@index([taskId, statusId])
+  @@map("subtasks")
+}
+
+model Bug {
+  id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId           String        @map("project_id") @db.Uuid
+  project             Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  storyId             String?       @map("story_id") @db.Uuid
+  story               UserStory?    @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  linkedTaskId        String?       @map("linked_task_id") @db.Uuid
+  linkedTask          Task?         @relation("BugLinkedTask", fields: [linkedTaskId], references: [id], onDelete: SetNull)
+  title               String        @db.VarChar(500)
+  description         String?       @db.Text
+  stepsToReproduce    String?       @map("steps_to_reproduce") @db.Text
+  expectedBehavior    String?       @map("expected_behavior") @db.Text
+  actualBehavior      String?       @map("actual_behavior") @db.Text
+  statusId            String        @map("status_id") @db.Uuid
+  status              WorkflowState @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  priority            String        @default("high") @db.VarChar(20)
+  severity            String        @default("major") @db.VarChar(20)
+  assigneeId          String?       @map("assignee_id") @db.Uuid
+  assignee            User?         @relation("BugAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporterId          String        @map("reporter_id") @db.Uuid
+  reporter            User          @relation("BugReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  bugKey              String        @unique @map("bug_key") @db.VarChar(20)
+  environment         String?       @db.VarChar(100)
+  browser             String?       @db.VarChar(100)
+  os                  String?       @db.VarChar(100)
+  appVersion          String?       @map("app_version") @db.VarChar(50)
+  estimatedHours      Decimal?      @map("estimated_hours") @db.Decimal(6,2)
+  loggedHours         Decimal       @default(0) @map("logged_hours") @db.Decimal(8,2)
+  startDate           DateTime?     @map("start_date") @db.Date
+  dueDate             DateTime?     @map("due_date") @db.Date
+  labels              String[]      @default([])
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+  closedAt            DateTime?     @map("closed_at") @db.Timestamptz
+  resolvedAt          DateTime?     @map("resolved_at") @db.Timestamptz
+  releaseId           String?       @map("release_id") @db.Uuid
+  release             Release?      @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  sprintId            String?       @map("sprint_id") @db.Uuid
+  sprint              Sprint?       @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+
+  timeLogs            TimeLog[]
+
+  @@index([projectId])
+  @@index([assigneeId])
+  @@index([projectId, statusId])
+  @@index([projectId, severity])
+  @@map("bugs")
+}
+
+model TimeLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  taskId      String?  @map("task_id") @db.Uuid
+  task        Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  bugId       String?  @map("bug_id") @db.Uuid
+  bug         Bug?     @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  projectId   String   @map("project_id") @db.Uuid
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  hours       Decimal  @db.Decimal(5,2)
+  loggedDate  DateTime @map("logged_date") @db.Date
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  weeklyReportItems WeeklyReportItem[]
+
+  @@index([userId, loggedDate])
+  @@index([taskId])
+  @@index([bugId])
+  @@index([projectId, loggedDate])
+  @@map("time_logs")
+}
+
+model WeeklyReport {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String    @map("user_id") @db.Uuid
+  user                  User      @relation("ReportUser", fields: [userId], references: [id], onDelete: Restrict)
+  projectId             String    @map("project_id") @db.Uuid
+  project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  weekStart             DateTime  @map("week_start") @db.Date
+  weekEnd               DateTime  @map("week_end") @db.Date
+  totalHours            Decimal   @default(0) @map("total_hours") @db.Decimal(6,2)
+  totalTasksCompleted   Int       @default(0) @map("total_tasks_completed") @db.Integer
+  totalBugsResolved     Int       @default(0) @map("total_bugs_resolved") @db.Integer
+  storyPointsCompleted  Int       @default(0) @map("story_points_completed") @db.Integer
+  status                String    @default("draft") @db.VarChar(20)
+  submittedAt           DateTime? @map("submitted_at") @db.Timestamptz
+  approvedById          String?   @map("approved_by") @db.Uuid
+  approvedBy            User?     @relation("ReportApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt            DateTime? @map("approved_at") @db.Timestamptz
+  notes                 String?   @db.Text
+  generatedAt           DateTime  @default(now()) @map("generated_at") @db.Timestamptz
+  isAutoGenerated       Boolean   @default(true) @map("is_auto_generated")
+
+  items                 WeeklyReportItem[]
+
+  @@unique([userId, projectId, weekStart])
+  @@index([userId, weekStart(sort: Desc)])
+  @@index([projectId, weekStart(sort: Desc)])
+  @@map("weekly_reports")
+}
+
+model WeeklyReportItem {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  weeklyReportId  String       @map("weekly_report_id") @db.Uuid
+  weeklyReport    WeeklyReport @relation(fields: [weeklyReportId], references: [id], onDelete: Cascade)
+  timeLogId       String       @map("time_log_id") @db.Uuid
+  timeLog         TimeLog      @relation(fields: [timeLogId], references: [id], onDelete: Restrict)
+  hours           Decimal      @db.Decimal(5,2)
+
+  @@unique([weeklyReportId, timeLogId])
+  @@map("weekly_report_items")
+}
+
+model ActivityLog {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId      String?   @map("actor_id") @db.Uuid
+  actor        User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  entityType   String    @map("entity_type") @db.VarChar(50)
+  entityId     String    @map("entity_id") @db.Uuid
+  projectId    String?   @map("project_id") @db.Uuid
+  project      Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  action       String    @db.VarChar(50)
+  fieldChanged String?   @map("field_changed") @db.VarChar(100)
+  oldValue     Json?     @map("old_value")
+  newValue     Json?     @map("new_value")
+  ipAddress    String?   @map("ip_address") @db.VarChar(45)
+  userAgent    String?   @map("user_agent") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("activity_logs")
+}
+
+model Comment {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType  String    @map("entity_type") @db.VarChar(50)
+  entityId    String    @map("entity_id") @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId    String    @map("author_id") @db.Uuid
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  parentId    String?   @map("parent_id") @db.Uuid
+  parent      Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  content     String    @db.Text
+  isEdited    Boolean   @default(false) @map("is_edited")
+  editedAt    DateTime? @map("edited_at") @db.Timestamptz
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  replies     Comment[] @relation("CommentReplies")
+
+  @@index([entityType, entityId])
+  @@index([authorId])
+  @@index([parentId])
+  @@map("comments")
+}
+
+model Attachment {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType   String    @map("entity_type") @db.VarChar(50)
+  entityId     String    @map("entity_id") @db.Uuid
+  projectId    String    @map("project_id") @db.Uuid
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploaderId   String    @map("uploader_id") @db.Uuid
+  uploader     User      @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  fileName     String    @map("file_name") @db.VarChar(255)
+  fileSize     BigInt    @map("file_size")
+  mimeType     String    @map("mime_type") @db.VarChar(100)
+  storageKey   String    @unique @map("storage_key") @db.Text
+  thumbnailKey String?   @map("thumbnail_key") @db.Text
+  isDeleted    Boolean   @default(false) @map("is_deleted")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([entityType, entityId])
+  @@index([uploaderId])
+  @@map("attachments")
+}
+
+model Notification {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String    @map("recipient_id") @db.Uuid
+  recipient   User      @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actorId     String?   @map("actor_id") @db.Uuid
+  actor       User?     @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  entityType  String    @map("entity_type") @db.VarChar(50)
+  entityId    String    @map("entity_id") @db.Uuid
+  projectId   String?   @map("project_id") @db.Uuid
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type        String    @db.VarChar(50)
+  title       String    @db.VarChar(255)
+  body        String?   @db.Text
+  url         String?   @db.Text
+  isRead      Boolean   @default(false) @map("is_read")
+  readAt      DateTime? @map("read_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([recipientId, isRead, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model IssueLink {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceType  String    @map("source_type") @db.VarChar(50)
+  sourceId    String    @map("source_id") @db.Uuid
+  targetType  String    @map("target_type") @db.VarChar(50)
+  targetId    String    @map("target_id") @db.Uuid
+  linkType    String    @map("link_type") @db.VarChar(30)
+  projectId   String    @map("project_id") @db.Uuid
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String    @map("created_by") @db.Uuid
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([sourceType, sourceId, targetType, targetId, linkType])
+  @@index([sourceType, sourceId])
+  @@index([targetType, targetId])
+  @@map("issue_links")
+}
+
+model AiInsight {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String    @map("project_id") @db.Uuid
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  insightType  String    @map("insight_type") @db.VarChar(50)
+  scope        String    @db.VarChar(20)
+  scopeId      String?   @map("scope_id") @db.Uuid
+  payload      Json
+  confidence   Decimal?  @db.Decimal(3,2)
+  generatedAt  DateTime  @default(now()) @map("generated_at") @db.Timestamptz
+  validUntil   DateTime? @map("valid_until") @db.Timestamptz
+  modelVersion String?   @map("model_version") @db.VarChar(50)
+
+  @@index([projectId, insightType, generatedAt(sort: Desc)])
+  @@index([scope, scopeId])
+  @@map("ai_insights")
+}
+
+model IssueMetric {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType         String    @map("entity_type") @db.VarChar(20)
+  entityId           String    @map("entity_id") @db.Uuid
+  projectId          String    @map("project_id") @db.Uuid
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assigneeId         String?   @map("assignee_id") @db.Uuid
+  assignee           User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  leadTimeHours      Decimal?  @map("lead_time_hours") @db.Decimal(8,2)
+  cycleTimeHours     Decimal?  @map("cycle_time_hours") @db.Decimal(8,2)
+  reopenCount        Int       @default(0) @map("reopen_count") @db.SmallInt
+  commentCount       Int       @default(0) @map("comment_count") @db.Integer
+  statusChangeCount  Int       @default(0) @map("status_change_count") @db.SmallInt
+  firstResponseHours Decimal?  @map("first_response_hours") @db.Decimal(6,2)
+  predictedCompletion DateTime? @map("predicted_completion") @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@unique([entityType, entityId])
+  @@index([projectId, cycleTimeHours])
+  @@index([assigneeId, projectId])
+  @@map("issue_metrics")
+}
+
+model Release {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String    @db.VarChar(255)
+  version     String?   @db.VarChar(50)
+  description String?   @db.Text
+  status      String    @default("unreleased") @db.VarChar(20)
+  startDate   DateTime? @map("start_date") @db.Date
+  releaseDate DateTime? @map("release_date") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  epics       Epic[]
+  stories     UserStory[]
+  tasks       Task[]
+  bugs        Bug[]
+
+  @@index([projectId, status])
+  @@map("releases")
+}
+
+model Sprint {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String    @db.VarChar(255)
+  goal        String?   @db.Text
+  status      String    @default("future") @db.VarChar(20)
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  epics       Epic[]
+  stories     UserStory[]
+  tasks       Task[]
+  bugs        Bug[]
+
+  @@index([projectId, status])
+  @@map("sprints")
+}
+

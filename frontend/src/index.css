@@ -1,0 +1,148 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  --color-surface-container-lowest: #ffffff;
+  --color-secondary-container: #d0e1fb;
+  --color-surface-dim: #d2d9f4;
+  --color-primary-fixed-dim: #b4c5ff;
+  --color-inverse-primary: #b4c5ff;
+  --color-on-primary: #ffffff;
+  --color-on-tertiary-fixed: #360f00;
+  --color-secondary: #505f76;
+  --color-on-primary-container: #eeefff;
+  --color-on-tertiary: #ffffff;
+  --color-secondary-fixed: #d3e4fe;
+  --color-on-tertiary-container: #ffede6;
+  --color-surface-container: #eaedff;
+  --color-on-secondary-container: #54647a;
+  --color-secondary-fixed-dim: #b7c8e1;
+  --color-surface-container-high: #e2e7ff;
+  --color-tertiary-fixed-dim: #ffb596;
+  --color-on-error-container: #93000a;
+  --color-error-container: #ffdad6;
+  --color-on-secondary-fixed-variant: #38485d;
+  --color-tertiary-container: #bc4800;
+  --color-on-secondary: #ffffff;
+  --color-on-primary-fixed-variant: #003ea8;
+  --color-surface-container-low: #f2f3ff;
+  --color-surface-container-highest: #dae2fd;
+  --color-primary: #004ac6;
+  --color-surface-bright: #faf8ff;
+  --color-on-surface-variant: #434655;
+  --color-inverse-surface: #283044;
+  --color-outline-variant: #c3c6d7;
+  --color-primary-container: #2563eb;
+  --color-error: #ba1a1a;
+  --color-on-surface: #131b2e;
+  --color-surface: #faf8ff;
+  --color-on-secondary-fixed: #0b1c30;
+  --color-on-tertiary-fixed-variant: #7d2d00;
+  --color-inverse-on-surface: #eef0ff;
+  --color-tertiary: #943700;
+  --color-on-error: #ffffff;
+  --color-surface-variant: #dae2fd;
+  --color-background: #faf8ff;
+  --color-primary-fixed: #dbe1ff;
+  --color-surface-tint: #0053db;
+  --color-on-primary-fixed: #00174b;
+  --color-on-background: #131b2e;
+  --color-outline: #737686;
+  --color-tertiary-fixed: #ffdbcd;
+
+  --border-radius-default: 0.125rem;
+  --border-radius-lg: 0.25rem;
+  --border-radius-xl: 0.5rem;
+  --border-radius-full: 0.75rem;
+
+  --spacing-gutter: 16px;
+  --spacing-container-margin: 24px;
+  --spacing-density-comfortable: 12px;
+  --spacing-density-compact: 4px;
+  --spacing-unit: 4px;
+  --spacing-sidebar-width: 240px;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-surface);
+    font-family: 'Inter', sans-serif;
+  }
+
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+}
+
+/* Custom font styles matching tailwind config from code.html */
+.font-headline-lg {
+  font-family: 'Inter', sans-serif;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 38px;
+  letter-spacing: -0.02em;
+}
+
+.font-headline-md {
+  font-family: 'Inter', sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+
+.font-headline-sm {
+  font-family: 'Inter', sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.font-body-lg {
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.font-body-md {
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.font-body-sm {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.font-label-md {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.font-mono-sm {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid #E2E8F0;
+}
+
+.project-card:hover {
+  border-color: #2563EB;
+}
